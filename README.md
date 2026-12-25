@@ -35,4 +35,4 @@ Tools (all read-only): `list_incidents`, `get_record`, `get_provider_transaction
 ## Limits
 
 - Providers are in-process simulations, not HTTP services.
-- The MCP layer is a small hand-written implementation of the parts needed here, tested with its own JSON-RPC tests and not yet against other MCP clients.
+- The MCP layer is a small hand-written implementation of the parts needed here. It has its own JSON-RPC tests and was tried once with Claude Code; other MCP clients are untested.
