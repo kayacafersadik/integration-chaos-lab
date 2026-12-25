@@ -1,5 +1,4 @@
 // Minimal MCP server over stdio: one JSON-RPC 2.0 message per line, read-only tools.
-import { createInterface } from 'node:readline';
 import { incidents } from './incidents.ts';
 
 const PROTOCOL_VERSION = '2025-06-18';
@@ -31,7 +30,7 @@ function callTool(name: string, args: Record<string, unknown>): unknown {
 
 const send = (message: object) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
 
-createInterface({ input: process.stdin }).on('line', (line) => {
+function handle(line: string) {
   if (!line.trim()) return;
   let request: any;
   try {
@@ -59,4 +58,14 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     return send({ id, result: { content: [{ type: 'text', text }], isError } });
   }
   send({ id, error: { code: -32601, message: 'Method not found' } });
+}
+
+// Split on newline only: readline also breaks on U+2028, which is legal inside a JSON string.
+let buffer = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => {
+  const lines = (buffer + chunk).split('\n');
+  buffer = lines.pop()!;
+  lines.forEach(handle);
 });
+process.stdin.on('end', () => handle(buffer));

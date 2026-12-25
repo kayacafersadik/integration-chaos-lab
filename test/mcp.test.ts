@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { incidents } from '../src/incidents.ts';
 
 // Sends the lines to a fresh server, closes stdin and returns the replies.
 function talk(lines: (string | object)[]): Promise<any[]> {
@@ -64,4 +65,21 @@ test('errors are returned and the server keeps serving', async () => {
   assert.deepEqual(replies.slice(2, 5).map((r) => r.result.isError), [true, true, true]);
   assert.equal(replies[5].error.code, -32601);
   assert.deepEqual(replies[6].result, {});
+});
+
+test('a line separator inside a string does not split the request', async () => {
+  const replies = await talk([call(1, 'get_record', { incidentId: 'a\u2028b\u2029c' }), rpc(2, 'ping')]);
+  assert.deepEqual(replies.map((r) => r.id), [1, 2]);
+});
+
+test('each tool returns the data of the requested incident', async () => {
+  for (const incident of incidents()) {
+    const args = { incidentId: incident.id };
+    const replies = await talk([
+      call(1, 'get_record', args),
+      call(2, 'get_provider_transactions', args),
+      call(3, 'get_timeline', args),
+    ]);
+    assert.deepEqual(replies.map(body), [incident.record, incident.providerTransactions, incident.timeline]);
+  }
 });
