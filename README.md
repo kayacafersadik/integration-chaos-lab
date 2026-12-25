@@ -40,7 +40,7 @@ Try it yourself (or let your agent try) before opening this.
 | `inc_z0djij3v` | payment | duplicate request | `COMPLETED` | two charges for one request, first one `webhook_unmatched` |
 | `inc_wz0qi4z8` | signature | duplicate request | `COMPLETED` | two envelopes for one request, first one `webhook_unmatched` |
 
-The duplicates are the trap: our record says `COMPLETED` and looks fine, while the provider holds two transactions. Only the provider side shows it.
+The duplicates are the trap: our record says `COMPLETED` and looks fine, while the provider holds two transactions. The clues are the provider's transaction list and the `webhook_unmatched` entry in the timeline.
 
 </details>
 
@@ -50,7 +50,7 @@ The lab only produces the failures; it does not implement the fixes below.
 
 **Timeout.** A timeout means "no answer", not "it failed". Keep the record `UNKNOWN`, then ask the provider for the status of that request before doing anything else. Store your request id before sending, so a late webhook can be matched even when the response never arrived.
 
-**Duplicate request.** Send an idempotency key with every create call, generated once per business request and reused on every retry. The provider then returns the first transaction instead of creating a second. If a provider has no idempotency support, query by your request id before retrying. Treat an unmatched webhook as an alert, not as noise: here it is the only sign the caller receives of the second charge.
+**Duplicate request.** Send an idempotency key with every create call, generated once per business request and reused on every retry. The provider then returns the first transaction instead of creating a second. If a provider has no idempotency support, query by your request id before retrying. Treat an unmatched webhook as an alert, not as noise: here it is the only sign the caller receives that the first, unrecorded transaction exists.
 
 **Lost webhook.** Do not rely on webhooks alone. Poll the provider for records that stay `PENDING` longer than expected.
 
