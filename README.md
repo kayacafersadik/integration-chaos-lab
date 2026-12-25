@@ -33,14 +33,14 @@ Try it yourself (or let your agent try) before opening this.
 |---|---|---|---|---|
 | `inc_6skx6lar` | payment | healthy | `COMPLETED` | one transaction, its webhook received |
 | `inc_ov62r3ef` | signature | healthy | `COMPLETED` | one transaction, its webhook received |
-| `inc_deaqko88` | signature | timeout | `UNKNOWN` | `request_timed_out`, yet the envelope completed |
-| `inc_z8kgeiqn` | payment | timeout | `UNKNOWN` | `request_timed_out`, yet the charge completed |
+| `inc_deaqko88` | signature | timeout | `UNKNOWN` | `request_timed_out`, yet the envelope completed; its webhook was `webhook_unmatched` |
+| `inc_z8kgeiqn` | payment | timeout | `UNKNOWN` | `request_timed_out`, yet the charge completed; its webhook was `webhook_unmatched` |
 | `inc_jdlf1cua` | payment | lost webhook | `PENDING` | `webhook_sent` with no `webhook_received` |
 | `inc_wuzj44k8` | signature | lost webhook | `PENDING` | `webhook_sent` with no `webhook_received` |
 | `inc_z0djij3v` | payment | duplicate request | `COMPLETED` | two charges for one request, first one `webhook_unmatched` |
 | `inc_wz0qi4z8` | signature | duplicate request | `COMPLETED` | two envelopes for one request, first one `webhook_unmatched` |
 
-The duplicates are the trap: our record says `COMPLETED` and looks fine, while the provider holds two transactions. The clues are the provider's transaction list and the `webhook_unmatched` entry in the timeline.
+The duplicates are the trap: our record says `COMPLETED` and looks fine, while the provider holds two transactions. The clue is the provider's transaction list: two entries for one request. `webhook_unmatched` alone is not enough, timeouts show it too.
 
 </details>
 
@@ -48,13 +48,13 @@ The duplicates are the trap: our record says `COMPLETED` and looks fine, while t
 
 The lab only produces the failures; it does not implement the fixes below.
 
-**Timeout.** A timeout means "no answer", not "it failed". Keep the record `UNKNOWN`, then ask the provider for the status of that request before doing anything else. Store your request id before sending, so a late webhook can be matched even when the response never arrived.
+**Timeout.** A timeout means "no answer", not "it failed". Keep the record `UNKNOWN`, then ask the provider for the status of that request before doing anything else. Send your own request id with the create call (as a client reference or metadata) and store it before sending; if the provider echoes it in webhooks, a late webhook can be matched even when the response never arrived.
 
-**Duplicate request.** Send an idempotency key with every create call, generated once per business request and reused on every retry. The provider then returns the first transaction instead of creating a second. If a provider has no idempotency support, query by your request id before retrying. Treat an unmatched webhook as an alert, not as noise: here it is the only sign the caller receives that the first, unrecorded transaction exists.
+**Duplicate request.** Send an idempotency key with every create call, generated once per business request, stored before the first send and reused on every retry. Providers keep keys for a limited time, so check how long. The provider then returns the first transaction instead of creating a second. If a provider has no idempotency support, query by your request id (if it can search by it) before retrying. This lowers the risk but does not remove it: the first request may still be in flight, so wait before retrying and reconcile afterwards. Treat an unmatched webhook as an alert, not as noise: here it is the only sign the caller receives that the first, unrecorded transaction exists.
 
 **Lost webhook.** Do not rely on webhooks alone. Poll the provider for records that stay `PENDING` longer than expected.
 
-**For all three: reconciliation.** Compare your records with the provider's transaction list on a schedule, in both directions: records with no confirmed transaction, and transactions with no record (or more than one per request). Make the webhook handler idempotent as well, since providers commonly deliver the same event more than once.
+**For all three: reconciliation.** Compare your records with the provider's transaction list on a schedule, and look for: records with no provider transaction, records whose status differs from the provider's, provider transactions with no record, and more than one transaction per request. Make the webhook handler idempotent as well, since providers commonly deliver the same event more than once.
 
 ## Connect an agent (MCP, stdio)
 
